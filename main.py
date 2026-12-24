@@ -84,7 +84,6 @@ def handle_add():
     description = ask_text('Description: ', 255)
     if category == '':
         category = 'other'
-    description = input('Description: ').strip()
     when = ask_date()
     at_time = ask_time()
     new_id = services.add_transaction(kind, amount, category, description, when, at_time)
