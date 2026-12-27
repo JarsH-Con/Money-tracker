@@ -6,9 +6,12 @@ import models
 import services
 
 
-def ask_type():
+def ask_type(current=None):
+    hint = '' if current is None else f' [{current}] (Enter to keep)'
     while True:
-        choice = input('Type (1 = income, 2 = expense): ').strip()
+        choice = input(f'Type (1 = income, 2 = expense){hint}: ').strip()
+        if choice == '' and current is not None:
+            return current
         if choice == '1':
             return 'income'
         if choice == '2':
@@ -19,9 +22,15 @@ def ask_type():
 MAX_AMOUNT = Decimal('9999999999.99')
 
 
-def ask_amount():
+def ask_amount(current=None):
+    if current is None:
+        prompt = 'Amount: '
+    else:
+        prompt = f'Amount [{current:.2f}] (Enter to keep): '
     while True:
-        text = input('Amount: ').strip()
+        text = input(prompt).strip()
+        if text == '' and current is not None:
+            return current
         try:
             amount = Decimal(text)
         except InvalidOperation:
@@ -40,27 +49,36 @@ def ask_amount():
         return amount
 
 
-def ask_date():
+def ask_date(current=None):
+    if current is None:
+        prompt = 'Date (YYYY-MM-DD, Enter for today): '
+    else:
+        prompt = f'Date [{current}] (YYYY-MM-DD, Enter to keep): '
     while True:
-        text = input('Date (YYYY-MM-DD, Enter for today): ').strip()
+        text = input(prompt).strip()
         if text == '':
-            return date.today()
+            return date.today() if current is None else current
         try:
             return datetime.strptime(text, '%Y-%m-%d').date()
         except ValueError:
             print('Invalid date. Use YYYY-MM-DD, e.g. 2026-11-27.')
 
 
-def ask_time():
+def ask_time(editing=False, current=None):
+    if not editing:
+        prompt = 'Time of purchase (HH:MM, 24-hour, Enter for now): '
+    else:
+        prompt = f'Time [{fmt_time(current)}] (HH:MM, Enter to keep): '
     while True:
-        text = input('Time of purchase (HH:MM, 24-hour, Enter for now): ').strip()
+        text = input(prompt).strip()
         if text == '':
+            if editing:
+                return current
             return datetime.now().time().replace(second=0, microsecond=0)
         try:
             return datetime.strptime(text, '%H:%M').time()
         except ValueError:
             print('Invalid time. Use HH:MM in 24-hour format, e.g. 14:30.')
-
 
 def fmt_time(value):
     return value.strftime('%H:%M') if value else '--:--'
@@ -212,6 +230,33 @@ def handle_patterns():
         print(f'  {WEEKDAYS[day_number - 1]}: {total:.2f} ({count} purchases)')
 
 
+def handle_edit():
+    try:
+        tx_id = int(input('ID to edit: '))
+    except ValueError:
+        print('Please enter a valid ID number.')
+        return
+    tx = services.get_transaction(tx_id)
+    if tx is None:
+        print('No transaction with that ID.')
+        return
+    print('Press Enter to keep the current value.')
+    old_description = tx.description if tx.description else ''
+    changes = {
+        'type': ask_type(tx.type),
+        'amount': ask_amount(tx.amount),
+        'category': ask_text(f'Category [{tx.category}] (Enter to keep): ', 50, tx.category).lower(),
+        'description': ask_text(f'Description [{old_description}] (Enter to keep): ', 255, old_description),
+        'transaction_date': ask_date(tx.transaction_date),
+        'transaction_time': ask_time(True, tx.transaction_time),
+    }
+    if input('Save these changes? (y/n): ').strip().lower() != 'y':
+        print('Cancelled.')
+        return
+    services.update_transaction(tx_id, **changes)
+    print('Updated.')
+
+
 ACTIONS = {
     '1': handle_add,
     '2': handle_view,
@@ -220,6 +265,7 @@ ACTIONS = {
     '5': handle_period_report,
     '6': handle_monthly,
     '7': handle_patterns,
+    '8': handle_edit,
 }
 
 
@@ -232,9 +278,9 @@ def main():
     while True:
         print('\n1. Add transaction\n2. View transactions\n3. Delete transaction')
         print('4. Balance (all time)\n5. Report for a period\n6. Monthly overview')
-        print('7. Spending patterns\n8. Quit')
+        print('7. Spending patterns\n8. Edit transaction\n9. Quit')
         choice = input('Choose: ').strip()
-        if choice == '8':
+        if choice == '9':
             print('Goodbye!')
             break
         action = ACTIONS.get(choice)
@@ -245,7 +291,8 @@ def main():
             action()
         except SQLAlchemyError as error:
             print('Database error. Check that PostgreSQL is running.')
-            print('Details:', str(error.orig))
+            print('Details:', getattr(error, 'orig', error))
 
+            
 if __name__ == '__main__':
     main()

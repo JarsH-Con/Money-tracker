@@ -45,6 +45,31 @@ def delete_transaction(tx_id):
         session.delete(tx)
         session.commit()
         return True
+    
+
+EDITABLE_FIELDS = {
+    'type', 'amount', 'category', 'description',
+    'transaction_date', 'transaction_time',
+}
+
+
+def get_transaction(tx_id):
+    with SessionLocal() as session:
+        return session.get(Transaction, tx_id)
+
+
+def update_transaction(tx_id, **changes):
+    unknown = set(changes) - EDITABLE_FIELDS
+    if unknown:
+        raise ValueError(f'Cannot edit these fields: {sorted(unknown)}')
+    with SessionLocal() as session:
+        tx = session.get(Transaction, tx_id)
+        if tx is None:
+            return False
+        for field, value in changes.items():
+            setattr(tx, field, value)
+        session.commit()
+        return True
 
 
 def _total_for(session, kind, start, end):
