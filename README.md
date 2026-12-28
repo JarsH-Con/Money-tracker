@@ -1,5 +1,7 @@
 # Money Tracker
 
+![Tests](https://github.com/JarsH-Con/Money-tracker/actions/workflows/tests.yml/badge.svg)
+
 A command-line income and expense tracker built with Python, SQLAlchemy and PostgreSQL.
 Record transactions with the exact date and time of purchase, check your balance, and see reports on how much you earn and spend, and when you spend it.
 
