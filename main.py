@@ -1,9 +1,10 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from database import Base, engine
 import models  
 import services
+from periods import period_for
 
 
 def ask_type(current=None):
@@ -160,21 +161,15 @@ def time_of_day(hour):
         return TIME_BUCKETS[2]
     return TIME_BUCKETS[3]
 
+PERIOD_CHOICES = {'1': 'today', '2': 'week', '3': 'month', '4': 'last_month'}
+
 
 def ask_period():
-    today = date.today()
     while True:
         print('\n1. Today\n2. This week (Monday to today)\n3. This month\n4. Last month\n5. Custom dates')
         choice = input('Choose period: ').strip()
-        if choice == '1':
-            return today, today
-        if choice == '2':
-            return today - timedelta(days=today.weekday()), today
-        if choice == '3':
-            return today.replace(day=1), today
-        if choice == '4':
-            last_day = today.replace(day=1) - timedelta(days=1)
-            return last_day.replace(day=1), last_day
+        if choice in PERIOD_CHOICES:
+            return period_for(PERIOD_CHOICES[choice])
         if choice == '5':
             print('Start date:')
             start = ask_date()
